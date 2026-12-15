@@ -166,7 +166,7 @@ export class AutotaskService {
    */
   async initialize(): Promise<void> {
     try {
-      const { username, secret, integrationCode, apiUrl, impersonationResourceId, actingUserEmail } = this.config.autotask;
+      const { username, secret, integrationCode, apiUrl, impersonationResourceId } = this.config.autotask;
 
       if (!username || !secret || !integrationCode) {
         throw new Error('Missing required Autotask credentials: username, secret, and integrationCode are required');
@@ -182,8 +182,7 @@ export class AutotaskService {
         integrationCode,
         apiUrl,
         this.logger,
-        impersonationResourceId,
-        impersonationResourceId === undefined ? actingUserEmail : undefined
+        impersonationResourceId
       );
       this.logger.info('Autotask HTTP client initialized successfully');
     } catch (error) {
@@ -621,7 +620,7 @@ export class AutotaskService {
       resolution: ticket.resolution && ticket.resolution.length > maxNotesLength
         ? ticket.resolution.substring(0, maxNotesLength) + '... [truncated]'
         : ticket.resolution,
-      // WYREAI-527: UDFs were fetched but blanked here, so the default
+      // UDFs were fetched but blanked here, so the default
       // (fullDetails:false) response hid them. Keep the ones that hold a
       // value, trimmed, and drop the empty ones that make up most of the list.
       userDefinedFields: optimizeUserDefinedFields(ticket.userDefinedFields),
@@ -2490,8 +2489,8 @@ export class AutotaskService {
     try {
       this.logger.debug('Searching quotes with options:', options);
       const filters: QueryFilter[] = [];
-      // WYREAI-373: !== undefined, not truthy — WYRE Technology's own
-      // company id is 0, and a bare truthy check silently drops the filter.
+      // !== undefined, not truthy — your own company's
+      // id is 0, and a bare truthy check silently drops the filter.
       if (options.companyId !== undefined) {
         // The Quotes entity has NO account* field — its company link is
         // `companyID` (confirmed via entityInformation/fields). Filtering on
@@ -2577,7 +2576,7 @@ export class AutotaskService {
     try {
       this.logger.debug('Searching opportunities with options:', options);
       const filters: QueryFilter[] = [];
-      // WYREAI-373: !== undefined, not truthy — see searchQuotes above.
+      // !== undefined, not truthy — see searchQuotes above.
       if (options.companyId !== undefined) {
         filters.push({ field: 'companyID', op: 'eq', value: options.companyId });
       }
