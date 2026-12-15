@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 
-export const RECEIPT_META_KEY = 'ai.wyre/receipt';
+export const RECEIPT_META_KEY = 'autotask-mcp/receipt';
 export const MAX_UNDO_STRING_LENGTH = 1024;
 export const REVERT_TICKET_TOOL = 'autotask_revert_ticket_update';
 export const REVERTIBLE_TICKET_FIELDS: ReadonlySet<string> = new Set([

@@ -3,17 +3,7 @@
 // Ticket search is the easy-to-get-wrong case: autotask_search_tickets.searchTerm
 // is a ticket-NUMBER prefix (beginsWith on ticketNumber), not a free-text or
 // company-name filter. Company names belong on companyID; "today" belongs on
-// createdAfter. See WYREAI-368.
-
-/** Autotask root company id for WYRE Technology. */
-export const WYRE_ROOT_COMPANY_ID = 0;
-
-/** Local aliases for WYRE Technology, Autotask's root company (id 0). No API lookup. */
-const WYRE_ALIASES = new Set([
-  'wyre',
-  'wyre technology',
-  'wyre tech',
-]);
+// createdAfter.
 
 const TICKET_NUMBER_PREFIX = /\b(T\d{6,}(?:\.\d+)?)\b/i;
 const TICKET_NUMBER_ONLY = /^T\d{6,}(?:\.\d+)?$/i;
@@ -105,14 +95,6 @@ export function extractCompanyName(rawIntent: string): string | undefined {
   return name;
 }
 
-/** Map WYRE / WYRE Technology to root company id 0; otherwise undefined. */
-export function resolveWyreAlias(name: string): number | undefined {
-  if (WYRE_ALIASES.has(normalizeCompanyAlias(name))) {
-    return WYRE_ROOT_COMPANY_ID;
-  }
-  return undefined;
-}
-
 function pickUniqueCompanyId(hits: CompanySearchHit[], name: string): number | undefined {
   const withId = hits.filter((c): c is CompanySearchHit & { id: number } => typeof c.id === 'number');
   if (withId.length === 0) return undefined;
@@ -134,7 +116,7 @@ function pickUniqueCompanyId(hits: CompanySearchHit[], name: string): number | u
 
 /**
  * Map a spoken company name to an Autotask companyID.
- * WYRE aliases short-circuit to 0 (no API). Pure digits are used as-is.
+ * Pure digits are used as-is.
  * Anything else goes through searchCompanies; 0/ambiguous results return undefined.
  * Vendor errors (401/429/outage) propagate so callTool can surface them.
  */
@@ -142,9 +124,6 @@ export async function resolveCompanyId(
   name: string,
   searchCompanies: CompanySearcher
 ): Promise<number | undefined> {
-  const aliasId = resolveWyreAlias(name);
-  if (aliasId !== undefined) return aliasId;
-
   const trimmed = name.trim();
   if (/^\d+$/.test(trimmed)) return Number(trimmed);
 
