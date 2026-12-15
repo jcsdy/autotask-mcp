@@ -9,7 +9,7 @@ import { Logger } from '../utils/logger.js';
 import { formatCompactResponse, detectEntityType, COMPACT_SEARCH_TOOLS } from '../utils/response.formatter.js';
 import { MappingService } from '../utils/mapping.service.js';
 import { mapWithConcurrency } from '../utils/concurrency.js';
-import { TOOL_DEFINITIONS, TOOL_CATEGORIES } from './tool.definitions.js';
+import { TOOL_DEFINITIONS, TOOL_CATEGORIES, isAllowedInReadOnly } from './tool.definitions.js';
 import { buildTicketCard, fetchRecentTicketNotes, type RecentTicketNotes, type TicketCard } from './card.builder.js';
 import { vendorStatus } from '../utils/vendor-error.js';
 import { buildTicketSearchParams } from './intent-router.js';
@@ -229,7 +229,9 @@ export class AutotaskToolHandler {
     autotaskService: AutotaskService,
     logger: Logger,
     lazyLoading = false,
-    private readonly changeReceipts = false
+    private readonly changeReceipts = false,
+    /** Hide and refuse every tool that can change Autotask data (READ_ONLY). */
+    private readonly readOnly = false
   ) {
     this.autotaskService = autotaskService;
     this.logger = logger;
@@ -1020,13 +1022,31 @@ export class AutotaskToolHandler {
     };
   }
 
+  /** True when this tool may run: always, or only read-only tools in READ_ONLY mode. */
+  private isToolEnabled(name: string): boolean {
+    return !this.readOnly || isAllowedInReadOnly(name);
+  }
+
+  /** Tool definitions this handler exposes (write tools removed in READ_ONLY mode). */
+  private enabledTools(): McpTool[] {
+    return this.readOnly ? TOOL_DEFINITIONS.filter(t => this.isToolEnabled(t.name)) : TOOL_DEFINITIONS;
+  }
+
+  private readOnlyError(name: string): Error {
+    return new Error(
+      `${name} changes Autotask data and is disabled because the server is running in read-only mode (READ_ONLY=true). ` +
+        'Tell the user; an administrator can set READ_ONLY=false to enable write tools.'
+    );
+  }
+
   /**
    * List all available tools
    */
   async listTools(): Promise<McpTool[]> {
+    const tools = this.enabledTools();
     if (this.lazyLoading) {
       // In lazy loading mode, only expose the 3 meta-tools
-      const metaTools = TOOL_DEFINITIONS.filter(t =>
+      const metaTools = tools.filter(t =>
         t.name === 'autotask_list_categories' ||
         t.name === 'autotask_list_category_tools' ||
         t.name === 'autotask_execute_tool' ||
@@ -1035,8 +1055,8 @@ export class AutotaskToolHandler {
       this.logger.debug(`Lazy loading mode: exposing ${metaTools.length} meta-tools (${TOOL_DEFINITIONS.length} total available)`);
       return metaTools;
     }
-    this.logger.debug(`Listed ${TOOL_DEFINITIONS.length} available tools`);
-    return TOOL_DEFINITIONS;
+    this.logger.debug(`Listed ${tools.length} available tools${this.readOnly ? ' (read-only mode)' : ''}`);
+    return tools;
   }
 
   private async loadParent(kind: 'Ticket' | 'Task', id: number): Promise<{ assignedResourceID?: number | null; assignedResourceRoleID?: number | null }> {
@@ -2012,12 +2032,18 @@ export class AutotaskToolHandler {
 
       // Meta-tools for progressive discovery
       ['autotask_list_categories', async () => {
-        const categories = Object.entries(TOOL_CATEGORIES).map(([name, cat]) => ({
-          name,
-          description: cat.description,
-          toolCount: cat.tools.length,
-        }));
-        return { result: categories, message: `Found ${categories.length} tool categories with ${Object.values(TOOL_CATEGORIES).reduce((sum, c) => sum + c.tools.length, 0)} total tools` };
+        const categories = Object.entries(TOOL_CATEGORIES)
+          .map(([name, cat]) => ({
+            name,
+            description: cat.description,
+            toolCount: cat.tools.filter(t => this.isToolEnabled(t)).length,
+          }))
+          .filter(cat => cat.toolCount > 0);
+        const total = categories.reduce((sum, c) => sum + c.toolCount, 0);
+        return {
+          result: categories,
+          message: `Found ${categories.length} tool categories with ${total} total tools${this.readOnly ? ' (read-only mode: write tools are disabled)' : ''}`,
+        };
       }],
       ['autotask_list_category_tools', async (a) => {
         const category = TOOL_CATEGORIES[a.category];
@@ -2025,7 +2051,7 @@ export class AutotaskToolHandler {
           const available = Object.keys(TOOL_CATEGORIES).join(', ');
           throw new Error(`Unknown category "${a.category}". Available: ${available}`);
         }
-        const tools = TOOL_DEFINITIONS.filter(t => category.tools.includes(t.name));
+        const tools = this.enabledTools().filter(t => category.tools.includes(t.name));
         return { result: tools, message: `Found ${tools.length} tools in "${a.category}" category` };
       }],
       ['autotask_execute_tool', async (a) => {
@@ -2033,6 +2059,7 @@ export class AutotaskToolHandler {
         const toolArgs = a.arguments || {};
         const handler = this.getDispatchTable().get(toolName);
         if (!handler) throw new Error(`Unknown tool: ${toolName}`);
+        if (!this.isToolEnabled(toolName)) throw this.readOnlyError(toolName);
         // Prevent recursive meta-tool calls
         if (toolName === 'autotask_execute_tool') throw new Error('Cannot recursively execute autotask_execute_tool');
         // Nested calls get the same companyID alias normalization and
@@ -2048,6 +2075,12 @@ export class AutotaskToolHandler {
       ['autotask_router', async (a) => {
         const rawIntent = a.intent || '';
         const suggestion = await this.routeIntent(rawIntent);
+        if (!this.isToolEnabled(suggestion.suggestedTool)) {
+          return {
+            result: { ...suggestion, disabled: true },
+            message: `Suggested tool ${suggestion.suggestedTool} is disabled: the server is in read-only mode (READ_ONLY=true)`,
+          };
+        }
         return { result: suggestion, message: `Suggested tool: ${suggestion.suggestedTool}` };
       }],
     ]);
@@ -2107,6 +2140,9 @@ export class AutotaskToolHandler {
     try {
       const handler = this.getDispatchTable().get(name);
       if (!handler) throw new Error(`Unknown tool: ${name}`);
+      if (!this.isToolEnabled(name)) {
+        return errorToolResult({ error: this.readOnlyError(name).message, tool: name });
+      }
 
       const { result, message, receipt } = await handler(args);
 
