@@ -45,7 +45,7 @@ async function serverCall(mode: ChangeReceiptsMode, lazy = false) {
   const server = new AutotaskMcpServer(
     { ...env.server, autotask: { username: 'test@example.com', secret: 'test', integrationCode: 'test' } },
     logger,
-    { ...env, lazyLoading: lazy, changeReceipts: mode }
+    { ...env, lazyLoading: lazy, changeReceipts: mode, readOnly: false }
   );
   const handle = createMcpHandler(server.requestFactory(), { legacy: 'stateless' });
   return readResult(await handle.fetch(lazy

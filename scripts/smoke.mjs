@@ -2,6 +2,7 @@
 // End-to-end smoke test of the built HTTP server:
 //   - refuses to start with no inbound auth configured
 //   - /health is open; /mcp rejects missing or wrong bearer tokens (401)
+//   - READ_ONLY defaults to true: no write tools are listed
 //   - serves BOTH protocol eras with the right token:
 //   (a) LEGACY leg — hand-crafted 2025-era JSON-RPC POSTs (the classic
 //       initialize handshake, no per-request envelope): initialize →
@@ -211,6 +212,8 @@ async function main() {
       .filter((n) => !modernNames.has(n))
       .concat([...modernNames].filter((n) => !legacyNames.has(n)));
     check('both eras serve the same tool names', drift.length === 0, drift.join(', ') || 'no drift');
+    const writeTools = [...legacyNames].filter((n) => /_(create|update|delete|revert)_|raw_request/.test(n));
+    check('read-only by default: no write tools listed', writeTools.length === 0, writeTools.join(', ') || 'none');
   } catch (error) {
     check('smoke run completed without exception', false, String(error));
   } finally {
