@@ -6,6 +6,5 @@ coverage
 .git
 .github
 scripts
-tests
 ui
 *.md
