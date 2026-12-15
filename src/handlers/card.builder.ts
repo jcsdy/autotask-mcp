@@ -146,7 +146,7 @@ export interface RecentTicketNotes {
 /**
  * The ticket's most recent notes, trimmed for display. Best-effort: a failed
  * fetch never throws. It logs a warning and returns `unavailable` so callers
- * can say the notes couldn't be read rather than "none" (WYREAI-527).
+ * can say the notes couldn't be read rather than "none".
  */
 export async function fetchRecentTicketNotes(
   ticketId: number,

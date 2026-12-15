@@ -56,15 +56,13 @@ function resolveEnhanceConcurrency(raw: string | undefined): number {
   return Number.isFinite(parsed) && parsed >= 1 ? parsed : DEFAULT_ENHANCE_CONCURRENCY;
 }
 
-// WYREAI-372: tool schemas mixed companyID/companyId/CompanyID across the
-// fleet; schemas now advertise the single canonical `companyID` only, but
+// Tool schemas once mixed companyID/companyId/CompanyID; schemas now advertise the single canonical `companyID` only, but
 // existing callers on the old casings must keep working. Accept any of the
 // three on input and normalize to `companyID` (mirrored back onto the other
 // two keys so any handler code still reading the old names also sees the
 // value) before the args object reaches a handler. Explicitly preserves
-// `0` — WYRE Technology's own Autotask company id is 0, and a value check
-// here (rather than a `||`/truthy merge) is exactly the class of bug
-// WYREAI-373 is about.
+// `0` — your own company's Autotask id is 0, and a value check
+// here (rather than a `||`/truthy merge) avoids dropping it.
 // Upper bound on the optional company picklist-label lookup in
 // autotask_get_company, so a stalled field-info request never holds back the
 // already-fetched company record.
@@ -557,8 +555,8 @@ export class AutotaskToolHandler {
         return null;
       }
 
-      // WYREAI-373: a truthy check here would treat WYRE Technology's own
-      // company id (0) as "no unique match found" and fall through to the
+      // a truthy check here would treat your own company's
+      // id (0) as "no unique match found" and fall through to the
       // multi-result picker even though there's exactly one match.
       if (companies.length === 1 && companies[0].id != null) {
         return companies[0].id;
@@ -690,8 +688,8 @@ export class AutotaskToolHandler {
           suggestedTool: 'autotask_create_ticket',
           suggestedParams: params,
           description: 'Create a new service ticket',
-          // WYREAI-373: params.companyID === undefined, not a truthy check
-          // — WYRE Technology's own company id (0) is a valid provided value.
+          // params.companyID === undefined, not a truthy check
+          // — your own company's id (0) is a valid provided value.
           requiredParams: [...(params.companyID === undefined ? ['companyID'] : []), ...(!params.title ? ['title'] : [])],
         };
       }
@@ -734,7 +732,7 @@ export class AutotaskToolHandler {
         };
       }
       // Default: search tickets. searchTerm is a ticket-number prefix only —
-      // company names resolve to companyID (WYREAI-368).
+      // company names resolve to companyID.
       const ticketSearch = await buildTicketSearchParams(
         rawIntent,
         (searchTerm) => this.autotaskService.searchCompanies({ searchTerm })
@@ -1299,9 +1297,9 @@ export class AutotaskToolHandler {
 
       // Tickets
       ['autotask_search_tickets', async (a) => {
-        // Elicitation for zero-filter ticket searches. WYREAI-373:
-        // a.companyID !== undefined, not truthy — WYRE Technology's own
-        // company id is 0, and a bare `|| a.companyID` treats that as "no
+        // Elicitation for zero-filter ticket searches.
+        // a.companyID !== undefined, not truthy — your own company's
+        // id is 0, and a bare `|| a.companyID` treats that as "no
         // filter provided," triggering an unwanted date-range elicitation
         // and effectively dropping the company scope on the search.
         const hasFilters = a.searchTerm || a.companyID !== undefined || a.contactID || a.status !== undefined ||
@@ -1318,7 +1316,7 @@ export class AutotaskToolHandler {
       }],
       ['autotask_get_ticket_details', async (a) => {
         const r = await s.getTicket(a.ticketID, a.fullDetails);
-        // WYREAI-527: a ticket only carries configurationItemID, which tells
+        // a ticket only carries configurationItemID, which tells
         // the model nothing on its own. Resolve the linked CI (best-effort —
         // a failed lookup must never fail the ticket fetch).
         // The contact is resolved the same way so the model gets a name, not
@@ -1806,9 +1804,9 @@ export class AutotaskToolHandler {
         return { result: r, message: `Found ${r.length} quotes` };
       }],
       ['autotask_create_quote', async (a) => {
-        // Elicit company if not provided. WYREAI-373: `a.companyId === undefined`
+        // Elicit company if not provided. `a.companyId === undefined`
         // and `companyId !== null` (elicitCompanyId's own "not resolved" sentinel),
-        // not truthy checks — WYRE Technology's company id (0) is a real value
+        // not truthy checks — your own company's id (0) is a real value
         // both here and in whatever the user picks from the elicitation dialog.
         if (a.companyId === undefined && this.mcpServer) {
           try {
@@ -2127,7 +2125,7 @@ export class AutotaskToolHandler {
    * Call a tool with the given arguments
    */
   async callTool(name: string, rawArgs: Record<string, any>): Promise<McpToolResult> {
-    // WYREAI-372: schemas now advertise the single canonical `companyID`
+    // schemas now advertise the single canonical `companyID`
     // spelling, but callers on the old `companyId`/`CompanyID` casing must
     // keep working during the transition. Normalize once, here, rather than
     // at each of the ~20 individual read sites across this file — every
@@ -2177,7 +2175,7 @@ export class AutotaskToolHandler {
         // MCP Apps: attach the normalized card payload the ui:// ticket card
         // renders from. Best-effort — a null card just means no UI surface.
         if (name === 'autotask_get_ticket_details') {
-          // WYREAI-527: the model only sees `content`, not structuredContent,
+          // the model only sees `content`, not structuredContent,
           // so the text must carry the ticket itself (description, linked CI,
           // dates, people, notes), whether or not a card could be built.
           // Notes are fetched once here and shared with the card.
@@ -2252,7 +2250,7 @@ function formatContact(data: Record<string, any>): string {
 }
 
 /**
- * Model-facing text for autotask_get_ticket_details (WYREAI-527).
+ * Model-facing text for autotask_get_ticket_details.
  *
  * MCP clients hand the model `content`, not `structuredContent`, so this text
  * has to carry the ticket: a readable header (title, status, priority, queue,
