@@ -25,8 +25,7 @@
     "resolveJsonModule": true,
     "allowSyntheticDefaultImports": true,
     "types": [
-      "node",
-      "jest"
+      "node"
     ],
     "ignoreDeprecations": "6.0"
   },
