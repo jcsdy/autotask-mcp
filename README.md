@@ -10,7 +10,7 @@ This is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) serve
 
 > **Self-hosted, single tenant.** Autotask credentials come from environment variables, and people sign in with Cloudflare Access or a bearer token. Clients never send Autotask credentials themselves.
 
-> **Writes are enabled.** The server exposes 112 tools, including ones that create and update tickets, time entries, contracts and quotes. Every tool carries MCP annotations, so clients can ask before running anything that isn't read-only. Give the API user only the permissions you want the AI to have.
+> **Read-only by default.** Out of the box, the server exposes only the 68 tools that read data. Set `READ_ONLY=false` to enable the 44 tools that create and update tickets, log time, change contracts and quotes, and so on.
 
 ## Table of Contents
 
@@ -82,7 +82,7 @@ The server signs in to Autotask as an **API-only user**. You need three values f
 
 Things to know:
 
-- **The server can do whatever that API user can do.** Its security level decides which entities the AI can read and change.
+- **The server can do whatever that API user can do.** Its security level decides which entities the AI can read and change. Keep `READ_ONLY=true` (the default) unless you need writes.
 - **Copy the secret straight away.** Autotask shows it only once; generate a new one if you lose it.
 - **The zone is found automatically.** On first use the server asks Autotask which data centre your account is in. Set `AUTOTASK_API_URL` only to override that.
 - **Use a dedicated API user** for this server, so its traffic doesn't use up the [rate limit](#rate-limits) of other integrations.
@@ -110,10 +110,11 @@ The HTTP server **refuses to start** with no auth method configured, unless you 
 
 | Variable | Default | Description |
 |---|---|---|
+| `READ_ONLY` | `true` | Set to `false` to enable tools that create, change or delete data |
 | `ALLOWED_HOSTS` | any | Host-header allowlist (DNS-rebinding protection), e.g. your public hostname plus `localhost` |
 | `AUTOTASK_API_URL` | auto-detected | Zone URL, e.g. `https://webservices15.autotask.net/atservicesrest/` |
 | `AUTOTASK_IMPERSONATION_RESOURCE_ID` | — | Attribute writes to this Autotask resource instead of the API user; see [Impersonation](#impersonation) |
-| `LAZY_LOADING` | `false` | `true` exposes 3 discovery meta-tools instead of all 112, to save context |
+| `LAZY_LOADING` | `false` | `true` exposes 3 discovery meta-tools instead of the full tool list, to save context |
 | `CLOUDFLARE_TUNNEL_TOKEN` | — | Needed only for the bundled `cloudflared` service (`--profile tunnel`) |
 | `CHANGE_RECEIPTS` | `off` | `on` adds an undo receipt to ticket updates (`result._meta`), used by `autotask_revert_ticket_update` |
 | `AUTOTASK_MAX_INFLIGHT` | `3` | Maximum Autotask calls in flight at once; more are queued |
@@ -124,7 +125,7 @@ The HTTP server **refuses to start** with no auth method configured, unless you 
 | `TRANSPORT` / `HOST` / `PORT` | `http` / `0.0.0.0` / `8080` | Set by the Docker image; change only when running outside Docker (`TRANSPORT` defaults to `stdio` there) |
 | `ALLOW_UNAUTHENTICATED` | `false` | Allow HTTP with no inbound auth |
 
-The compose file passes through the required settings plus `AUTOTASK_API_URL`, `ALLOWED_HOSTS`, `AUTOTASK_IMPERSONATION_RESOURCE_ID`, `LAZY_LOADING` and `LOG_LEVEL`. To use any other setting from this table, add it under `environment:` in `docker-compose.yml`, e.g. `CHANGE_RECEIPTS: ${CHANGE_RECEIPTS:-off}`.
+The compose file passes through the required settings plus `READ_ONLY`, `AUTOTASK_API_URL`, `ALLOWED_HOSTS`, `AUTOTASK_IMPERSONATION_RESOURCE_ID`, `LAZY_LOADING` and `LOG_LEVEL`. To use any other setting from this table, add it under `environment:` in `docker-compose.yml`, e.g. `CHANGE_RECEIPTS: ${CHANGE_RECEIPTS:-off}`.
 
 ### Example `.env`
 
@@ -143,6 +144,7 @@ MCP_BEARER_TOKEN=
 
 # --- Server ---
 ALLOWED_HOSTS=autotask-mcp.example.com,localhost,127.0.0.1,autotask-mcp
+READ_ONLY=true
 
 # --- Cloudflare Tunnel (only with --profile tunnel) ---
 CLOUDFLARE_TUNNEL_TOKEN=eyJhIjoi...
@@ -170,6 +172,7 @@ services:
       CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
       CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
       MCP_BEARER_TOKEN: ${MCP_BEARER_TOKEN:-}
+      READ_ONLY: ${READ_ONLY:-true}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
       AUTOTASK_IMPERSONATION_RESOURCE_ID: ${AUTOTASK_IMPERSONATION_RESOURCE_ID:-}
       LAZY_LOADING: ${LAZY_LOADING:-false}
@@ -360,7 +363,7 @@ stdio is the default outside Docker and needs no inbound auth: only the local cl
 
 ## Tools
 
-Tools marked ✏️ create, change or delete data in Autotask. Search and detail tools add human-readable company and resource names to each result in an `_enhanced` field.
+Tools marked ✏️ create, change or delete data in Autotask and only appear when `READ_ONLY=false`. Search and detail tools add human-readable company and resource names to each result in an `_enhanced` field.
 
 | Area | Tools |
 |---|---|
@@ -383,6 +386,8 @@ Tools marked ✏️ create, change or delete data in Autotask. Search and detail
 | Service calls | `autotask_search_service_calls`, `autotask_get_service_call`, `autotask_create_service_call` ✏️, `autotask_update_service_call` ✏️, `autotask_delete_service_call` ✏️, `autotask_search_service_call_tickets`, `autotask_create_service_call_ticket` ✏️, `autotask_delete_service_call_ticket` ✏️, `autotask_search_service_call_ticket_resources`, `autotask_create_service_call_ticket_resource` ✏️, `autotask_delete_service_call_ticket_resource` ✏️ |
 | Discovery | `autotask_list_categories`, `autotask_list_category_tools`, `autotask_execute_tool`, `autotask_router` |
 | Escape hatch | `autotask_raw_request` ✏️ (any Autotask REST endpoint; can write) |
+
+With writes enabled, every tool carries MCP annotations, so clients can require approval for anything that isn't read-only. `autotask_execute_tool` stays available in read-only mode but refuses to run a write tool.
 
 With `LAZY_LOADING=true`, clients first see only `autotask_list_categories`, `autotask_list_category_tools` and `autotask_execute_tool`, and load the rest by category. The server also exposes `autotask://companies`, `autotask://contacts` and `autotask://tickets` resources, and a few prompts.
 
@@ -481,6 +486,7 @@ Built with the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and `jose`
 | `autotask_test_connection` fails with 401 | Wrong key, secret or tracking identifier, or the API user is inactive. Regenerate the secret in Autotask if unsure. |
 | "Autotask zone auto-detection failed" | `AUTOTASK_USERNAME` isn't the API user's key, or the server can't reach `webservices.autotask.net`. Set `AUTOTASK_API_URL` to your zone URL. |
 | Tool calls fail with 403 or "permission" errors | The API user's security level doesn't allow that entity or action. |
+| Write tools are missing | `READ_ONLY` defaults to `true`. Set `READ_ONLY=false` and restart. |
 | HTTP 429 / "thread threshold" | See [Rate Limits](#rate-limits). |
 | Claude's sign-in fails with a redirect URI error | Add both Claude callback URLs to **Allowed redirect URIs** in the Access application's Managed OAuth settings. |
 | Sign-in works but every tool call gets 401 | `CF_ACCESS_AUD` doesn't match the application's AUD tag, or `CF_ACCESS_TEAM_DOMAIN` includes `https://`. The logs show "Rejected Cloudflare Access JWT". |

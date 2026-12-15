@@ -50,6 +50,7 @@ export class AutotaskMcpServer {
   private mcpHandler: McpHttpHandler | undefined;
   private stdioHandle: StdioServerHandle | undefined;
   private lazyLoading: boolean;
+  private readOnly: boolean;
 
   constructor(config: McpServerConfig, logger: Logger, envConfig?: EnvironmentConfig) {
     this.logger = logger;
@@ -59,10 +60,11 @@ export class AutotaskMcpServer {
     // Initialize Autotask service
     this.autotaskService = new AutotaskService(config, logger);
     this.lazyLoading = envConfig?.lazyLoading ?? false;
+    this.readOnly = envConfig?.readOnly ?? false;
 
     // Initialize handlers
     this.resourceHandler = new AutotaskResourceHandler(this.autotaskService, logger);
-    this.toolHandler = new AutotaskToolHandler(this.autotaskService, logger, this.lazyLoading, envConfig?.changeReceipts === 'on');
+    this.toolHandler = new AutotaskToolHandler(this.autotaskService, logger, this.lazyLoading, envConfig?.changeReceipts === 'on', this.readOnly);
   }
 
   /**
@@ -181,7 +183,7 @@ export class AutotaskMcpServer {
     const service = new AutotaskService(requestConfig, this.logger);
     return {
       resourceHandler: new AutotaskResourceHandler(service, this.logger),
-      toolHandler: new AutotaskToolHandler(service, this.logger, this.lazyLoading, changeReceipts),
+      toolHandler: new AutotaskToolHandler(service, this.logger, this.lazyLoading, changeReceipts, this.readOnly),
     };
   }
 
@@ -208,7 +210,7 @@ export class AutotaskMcpServer {
     }
     if (changeReceipts && this.envConfig?.changeReceipts !== 'on') {
       return this.createFreshServer(
-        new AutotaskToolHandler(this.autotaskService, this.logger, this.lazyLoading, changeReceipts)
+        new AutotaskToolHandler(this.autotaskService, this.logger, this.lazyLoading, changeReceipts, this.readOnly)
       );
     }
     return this.createFreshServer();
@@ -303,7 +305,10 @@ export class AutotaskMcpServer {
    */
   async start(): Promise<void> {
     const transportType = this.envConfig?.transport?.type || 'stdio';
-    this.logger.info(`Starting Autotask MCP Server with ${transportType} transport...`);
+    this.logger.info(
+      `Starting Autotask MCP Server with ${transportType} transport` +
+        (this.readOnly ? ' (read-only: write tools disabled; set READ_ONLY=false to enable)' : '') + '...'
+    );
 
     if (transportType === 'http') {
       await this.startHttpTransport();
@@ -419,6 +424,7 @@ export class AutotaskMcpServer {
           name: this.config.name,
           version: getServerVersion(this.envConfig?.server?.version),
           mcpTransport: 'http',
+          readOnly: this.readOnly,
           autotaskConfigured: Boolean(
             this.config.autotask.username && this.config.autotask.secret && this.config.autotask.integrationCode
           ),
@@ -475,7 +481,8 @@ export class AutotaskMcpServer {
                   .filter(Boolean)
                   .join(' + ')
               : 'DISABLED (ALLOW_UNAUTHENTICATED=true)'
-          }; allowed hosts: ${http.allowedHosts.length > 0 ? http.allowedHosts.join(', ') : 'any'}`
+          }; allowed hosts: ${http.allowedHosts.length > 0 ? http.allowedHosts.join(', ') : 'any'}; ` +
+            `read-only: ${this.readOnly}`
         );
         resolve();
       });
@@ -543,6 +550,9 @@ Use autotask_list_categories to discover available tool categories, then autotas
 - Tasks: search, create
 - Picklists: list queues, list ticket statuses, list ticket priorities, get field info
 - Utility: test connection
+
+## Read-only mode:
+When the server runs with READ_ONLY=true (the default), tools that create, update or delete data are not available. If the user asks for a change, tell them the server is read-only.
 
 ## Picklist Discovery:
 Use autotask_list_queues, autotask_list_ticket_statuses, or autotask_list_ticket_priorities to discover valid IDs before filtering. Use autotask_get_field_info for any entity's field definitions and picklist values.

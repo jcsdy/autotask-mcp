@@ -65,6 +65,8 @@ export interface EnvironmentConfig {
   };
   lazyLoading?: boolean;
   changeReceipts?: ChangeReceiptsMode;
+  /** Hide every tool that creates, changes or deletes data (READ_ONLY, default true). */
+  readOnly?: boolean;
 }
 
 /**
@@ -211,7 +213,8 @@ export function loadEnvironmentConfig(): EnvironmentConfig {
       format: (env('LOG_FORMAT') as 'json' | 'simple') || 'simple'
     },
     changeReceipts: parseChangeReceiptsMode(env('CHANGE_RECEIPTS')),
-    lazyLoading: envBool('LAZY_LOADING', false)
+    lazyLoading: envBool('LAZY_LOADING', false),
+    readOnly: envBool('READ_ONLY', true)
   };
 }
 
@@ -425,6 +428,7 @@ Server:
   HOST / PORT                - HTTP bind address and port (default 0.0.0.0:8080)
   MCP_PATH                   - MCP endpoint path (default /mcp)
   ALLOWED_HOSTS              - Host-header allowlist, comma-separated
+  READ_ONLY                  - true (default) hides tools that change data; false enables them
   LAZY_LOADING               - true to expose only the discovery meta-tools
   CHANGE_RECEIPTS            - off (default) or on
   LOG_LEVEL / LOG_FORMAT     - error|warn|info|debug and simple|json
