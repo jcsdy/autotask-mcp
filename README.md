@@ -433,7 +433,6 @@ npm install
 
 ```bash
 npm run build     # compile TypeScript to dist/
-npm test          # unit tests (Jest)
 npm run smoke     # run the built server: auth checks plus both MCP protocol eras
 npm run dev       # run from source with tsx (set the env vars first)
 npm start         # run dist/index.js
@@ -464,7 +463,6 @@ autotask-mcp/
 │   ├── handlers/             # Tool definitions and handlers, resources
 │   ├── services/             # Autotask REST client and service layer
 │   └── utils/                # Config, logging, mapping, formatting
-├── tests/                    # Jest tests
 ├── scripts/smoke.mjs         # End-to-end self-test of the built server
 ├── ui/                       # Ticket card MCP App (built into src/generated)
 ├── Dockerfile                # Node 24 Alpine, non-root, healthcheck
