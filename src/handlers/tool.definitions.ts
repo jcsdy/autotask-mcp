@@ -3500,6 +3500,19 @@ for (const tool of TOOL_DEFINITIONS) {
   }
 }
 
+const READ_ONLY_TOOL_NAMES = new Set(
+  TOOL_DEFINITIONS.filter((tool) => tool.annotations?.readOnlyHint === true).map((tool) => tool.name)
+);
+
+/**
+ * Tools allowed when the server runs with READ_ONLY=true: every tool
+ * annotated read-only, plus autotask_execute_tool, which checks the tool it
+ * dispatches to instead.
+ */
+export function isAllowedInReadOnly(name: string): boolean {
+  return READ_ONLY_TOOL_NAMES.has(name) || name === 'autotask_execute_tool';
+}
+
 export const TOOL_CATEGORIES: Record<string, { description: string; tools: string[] }> = {
   utility: {
     description: 'Connection testing and field/picklist discovery',
