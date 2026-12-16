@@ -1,6 +1,6 @@
 {
   "name": "autotask-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MCP server for Kaseya Autotask PSA, with Cloudflare Access and bearer token auth",
   "main": "dist/entry.js",
   "bin": {
@@ -40,7 +40,7 @@
     "@eslint/js": "^10.0.1",
     "@modelcontextprotocol/client": "^2.4.0",
     "@modelcontextprotocol/ext-apps": "^2.0.3",
-    "@types/node": "^26.6.4",
+    "@types/node": "^26.6.12",
     "eslint": "^10.11.0",
     "globals": "^17.13.0",
     "tsx": "^4.23.15",
@@ -50,7 +50,7 @@
     "vite-plugin-singlefile": "^2.1.0"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=26"
   },
   "overrides": {
     "@isaacs/brace-expansion": "^5.0.1",

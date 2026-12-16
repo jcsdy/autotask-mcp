@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- build ----
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
@@ -10,7 +10,7 @@ COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
 # ---- runtime ----
-FROM node:24-alpine
+FROM node:26-alpine
 RUN apk -U upgrade --no-cache
 # Set by CI from the release tag (e.g. v1.1.0 -> 1.1.0); falls back to package.json
 ARG APP_VERSION=""
