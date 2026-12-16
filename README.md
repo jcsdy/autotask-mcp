@@ -362,9 +362,9 @@ stdio is the default outside Docker and needs no inbound auth: only the local cl
 
 ## Tools
 
-Read tools are always available. Write tools (✏️) create, change or delete data in Autotask and only appear when `READ_ONLY=false`. Search and detail tools add human-readable company and resource names to each result in an `_enhanced` field.
+Read tools are always available. Write tools create, change or delete data in Autotask and only appear when `READ_ONLY=false`. Search and detail tools add human-readable company and resource names to each result in an `_enhanced` field.
 
-| Area | Read | Write ✏️ |
+| Area | Read | Write |
 |---|---|---|
 | Connection & picklists | `autotask_test_connection`, `autotask_list_queues`, `autotask_list_ticket_statuses`, `autotask_list_ticket_priorities`, `autotask_get_field_info` | – |
 | Companies | `autotask_search_companies`, `autotask_get_company`, `autotask_get_company_site_configuration` | `autotask_create_company`, `autotask_update_company`, `autotask_update_company_site_configuration` |
