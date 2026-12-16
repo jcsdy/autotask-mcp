@@ -362,29 +362,29 @@ stdio is the default outside Docker and needs no inbound auth: only the local cl
 
 ## Tools
 
-Tools marked ✏️ create, change or delete data in Autotask and only appear when `READ_ONLY=false`. Search and detail tools add human-readable company and resource names to each result in an `_enhanced` field.
+Read tools are always available. Write tools (✏️) create, change or delete data in Autotask and only appear when `READ_ONLY=false`. Search and detail tools add human-readable company and resource names to each result in an `_enhanced` field.
 
-| Area | Tools |
-|---|---|
-| Connection & picklists | `autotask_test_connection`, `autotask_list_queues`, `autotask_list_ticket_statuses`, `autotask_list_ticket_priorities`, `autotask_get_field_info` |
-| Companies | `autotask_search_companies`, `autotask_get_company`, `autotask_create_company` ✏️, `autotask_update_company` ✏️, `autotask_get_company_site_configuration`, `autotask_update_company_site_configuration` ✏️ |
-| Company notes | `autotask_get_company_note`, `autotask_search_company_notes`, `autotask_create_company_note` ✏️ |
-| Contacts | `autotask_search_contacts`, `autotask_create_contact` ✏️, `autotask_update_contact` ✏️ |
-| Tickets | `autotask_search_tickets`, `autotask_get_ticket_details`, `autotask_create_ticket` ✏️, `autotask_update_ticket` ✏️, `autotask_revert_ticket_update` ✏️, `autotask_get_ticket_history`, `autotask_search_ticket_history` |
-| Ticket notes & attachments | `autotask_get_ticket_note`, `autotask_search_ticket_notes`, `autotask_create_ticket_note` ✏️, `autotask_get_ticket_attachment`, `autotask_search_ticket_attachments`, `autotask_create_ticket_attachment` ✏️, `autotask_get_ticket_note_attachment`, `autotask_search_ticket_note_attachments` |
-| Ticket charges & checklists | `autotask_get_ticket_charge`, `autotask_search_ticket_charges`, `autotask_create_ticket_charge` ✏️, `autotask_update_ticket_charge` ✏️, `autotask_delete_ticket_charge` ✏️, `autotask_search_ticket_checklist_items`, `autotask_create_ticket_checklist_item` ✏️, `autotask_update_ticket_checklist_item` ✏️, `autotask_delete_ticket_checklist_item` ✏️ |
-| Projects | `autotask_search_projects`, `autotask_create_project` ✏️, `autotask_update_project` ✏️, `autotask_search_tasks`, `autotask_create_task` ✏️, `autotask_list_phases`, `autotask_create_phase` ✏️, `autotask_get_project_note`, `autotask_search_project_notes`, `autotask_create_project_note` ✏️ |
-| Time & billing | `autotask_create_time_entry` ✏️, `autotask_search_time_entries`, `autotask_search_billing_items`, `autotask_get_billing_item`, `autotask_search_billing_item_approval_levels` |
-| Expenses | `autotask_get_expense_report`, `autotask_search_expense_reports`, `autotask_create_expense_report` ✏️, `autotask_create_expense_item` ✏️ |
-| Quotes & opportunities | `autotask_get_quote`, `autotask_search_quotes`, `autotask_create_quote` ✏️, `autotask_get_quote_item`, `autotask_search_quote_items`, `autotask_create_quote_item` ✏️, `autotask_update_quote_item` ✏️, `autotask_delete_quote_item` ✏️, `autotask_get_opportunity`, `autotask_search_opportunities`, `autotask_create_opportunity` ✏️, `autotask_update_opportunity` ✏️ |
-| Invoices | `autotask_search_invoices`, `autotask_get_invoice_details` |
-| Contracts | `autotask_search_contracts`, `autotask_get_contract`, `autotask_list_expiring_contracts`, `autotask_search_contract_services`, `autotask_search_contract_service_units`, `autotask_search_contract_service_bundles`, `autotask_search_contract_service_bundle_units`, `autotask_get_contract_recurring_lines`, `autotask_create_contract` ✏️, `autotask_create_contracts_bulk` ✏️, `autotask_update_contract` ✏️, `autotask_create_contract_service` ✏️, `autotask_update_contract_service` ✏️ |
-| Products & services | `autotask_get_product`, `autotask_search_products`, `autotask_get_service`, `autotask_search_services`, `autotask_get_service_bundle`, `autotask_search_service_bundles` |
-| Resources | `autotask_search_resources`, `autotask_search_resource_roles` |
-| Configuration items | `autotask_search_configuration_items` |
-| Service calls | `autotask_search_service_calls`, `autotask_get_service_call`, `autotask_create_service_call` ✏️, `autotask_update_service_call` ✏️, `autotask_delete_service_call` ✏️, `autotask_search_service_call_tickets`, `autotask_create_service_call_ticket` ✏️, `autotask_delete_service_call_ticket` ✏️, `autotask_search_service_call_ticket_resources`, `autotask_create_service_call_ticket_resource` ✏️, `autotask_delete_service_call_ticket_resource` ✏️ |
-| Discovery | `autotask_list_categories`, `autotask_list_category_tools`, `autotask_execute_tool`, `autotask_router` |
-| Escape hatch | `autotask_raw_request` ✏️ (any Autotask REST endpoint; can write) |
+| Area | Read | Write ✏️ |
+|---|---|---|
+| Connection & picklists | `autotask_test_connection`, `autotask_list_queues`, `autotask_list_ticket_statuses`, `autotask_list_ticket_priorities`, `autotask_get_field_info` | – |
+| Companies | `autotask_search_companies`, `autotask_get_company`, `autotask_get_company_site_configuration` | `autotask_create_company`, `autotask_update_company`, `autotask_update_company_site_configuration` |
+| Company notes | `autotask_get_company_note`, `autotask_search_company_notes` | `autotask_create_company_note` |
+| Contacts | `autotask_search_contacts` | `autotask_create_contact`, `autotask_update_contact` |
+| Tickets | `autotask_search_tickets`, `autotask_get_ticket_details`, `autotask_get_ticket_history`, `autotask_search_ticket_history` | `autotask_create_ticket`, `autotask_update_ticket`, `autotask_revert_ticket_update` |
+| Ticket notes & attachments | `autotask_get_ticket_note`, `autotask_search_ticket_notes`, `autotask_get_ticket_attachment`, `autotask_search_ticket_attachments`, `autotask_get_ticket_note_attachment`, `autotask_search_ticket_note_attachments` | `autotask_create_ticket_note`, `autotask_create_ticket_attachment` |
+| Ticket charges & checklists | `autotask_get_ticket_charge`, `autotask_search_ticket_charges`, `autotask_search_ticket_checklist_items` | `autotask_create_ticket_charge`, `autotask_update_ticket_charge`, `autotask_delete_ticket_charge`, `autotask_create_ticket_checklist_item`, `autotask_update_ticket_checklist_item`, `autotask_delete_ticket_checklist_item` |
+| Projects | `autotask_search_projects`, `autotask_search_tasks`, `autotask_list_phases`, `autotask_get_project_note`, `autotask_search_project_notes` | `autotask_create_project`, `autotask_update_project`, `autotask_create_task`, `autotask_create_phase`, `autotask_create_project_note` |
+| Time & billing | `autotask_search_time_entries`, `autotask_search_billing_items`, `autotask_get_billing_item`, `autotask_search_billing_item_approval_levels` | `autotask_create_time_entry` |
+| Expenses | `autotask_get_expense_report`, `autotask_search_expense_reports` | `autotask_create_expense_report`, `autotask_create_expense_item` |
+| Quotes & opportunities | `autotask_get_quote`, `autotask_search_quotes`, `autotask_get_quote_item`, `autotask_search_quote_items`, `autotask_get_opportunity`, `autotask_search_opportunities` | `autotask_create_quote`, `autotask_create_quote_item`, `autotask_update_quote_item`, `autotask_delete_quote_item`, `autotask_create_opportunity`, `autotask_update_opportunity` |
+| Invoices | `autotask_search_invoices`, `autotask_get_invoice_details` | – |
+| Contracts | `autotask_search_contracts`, `autotask_get_contract`, `autotask_list_expiring_contracts`, `autotask_search_contract_services`, `autotask_search_contract_service_units`, `autotask_search_contract_service_bundles`, `autotask_search_contract_service_bundle_units`, `autotask_get_contract_recurring_lines` | `autotask_create_contract`, `autotask_create_contracts_bulk`, `autotask_update_contract`, `autotask_create_contract_service`, `autotask_update_contract_service` |
+| Products & services | `autotask_get_product`, `autotask_search_products`, `autotask_get_service`, `autotask_search_services`, `autotask_get_service_bundle`, `autotask_search_service_bundles` | – |
+| Resources | `autotask_search_resources`, `autotask_search_resource_roles` | – |
+| Configuration items | `autotask_search_configuration_items` | – |
+| Service calls | `autotask_search_service_calls`, `autotask_get_service_call`, `autotask_search_service_call_tickets`, `autotask_search_service_call_ticket_resources` | `autotask_create_service_call`, `autotask_update_service_call`, `autotask_delete_service_call`, `autotask_create_service_call_ticket`, `autotask_delete_service_call_ticket`, `autotask_create_service_call_ticket_resource`, `autotask_delete_service_call_ticket_resource` |
+| Discovery | `autotask_list_categories`, `autotask_list_category_tools`, `autotask_execute_tool`, `autotask_router` | – |
+| Escape hatch | – | `autotask_raw_request` (any Autotask REST endpoint; can write) |
 
 With writes enabled, every tool carries MCP annotations, so clients can require approval for anything that isn't read-only. `autotask_execute_tool` stays available in read-only mode but refuses to run a write tool.
 
