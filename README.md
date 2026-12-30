@@ -44,7 +44,7 @@ curl -fsSL https://raw.githubusercontent.com/jcsdy/autotask-mcp/main/.env.exampl
 # 2. Configure
 nano .env        # set the AUTOTASK_* credentials and an auth method (see below)
 
-# 3. Start
+# 3. Start (using Cloudflare? Finish the Cloudflare steps first, see below)
 docker compose up -d
 
 # 4. Check it's running
@@ -52,7 +52,7 @@ curl http://127.0.0.1:8080/health
 docker compose logs -f autotask-mcp
 ```
 
-The MCP endpoint is `http://<host>:8080/mcp`. To publish it with Cloudflare Tunnel, see [Securing the Server](#securing-the-server).
+The MCP endpoint is `http://<host>:8080/mcp`. To publish it with Cloudflare Tunnel, keep the container stopped until you've finished the steps in [Securing the Server](#securing-the-server).
 
 ---
 
@@ -248,59 +248,97 @@ A request is accepted if **any** auth method you've turned on accepts it. Autota
 
 Cloudflare Tunnel publishes the server without opening any ports. Cloudflare Access puts your SSO login in front of it, and its **Managed OAuth** feature lets Claude complete that login. The server itself has no login page: it checks the signed token (`Cf-Access-Jwt-Assertion`) that Access adds to every request, so anything that bypasses Cloudflare is rejected.
 
-All of these steps are in the [Cloudflare Zero Trust dashboard](https://one.dash.cloudflare.com/).
+> **Keep the Docker container stopped until step 5.** The tunnel route goes live before the Access policy exists, so starting the container last means the server is never reachable without protection. If it's already running, stop it with `docker compose down`.
 
-#### 1. Create the tunnel
+All of these steps are in the [Cloudflare dashboard](https://dash.cloudflare.com/). Replace `example.com` with your own domain.
 
-1. Go to **Networks → Tunnels → Create a tunnel**, choose **Cloudflared**, and give it a name.
-2. Copy the tunnel token (the long `eyJ...` string in the install command) into `CLOUDFLARE_TUNNEL_TOKEN` in your `.env`.
-3. Under **Public hostnames**, add a hostname, e.g. `autotask-mcp.example.com`:
-   - **Type:** `HTTP`
-   - **URL:** `autotask-mcp:8080` (the Compose service name). If you run `cloudflared` outside this compose file, use `localhost:8080` or the server's IP instead.
+#### 1. Add a tunnel route
 
-#### 2. Create the Access application
-
-1. Go to **Access → Applications → Add an application → Self-hosted**.
-2. Set the **domain** to your public hostname, e.g. `autotask-mcp.example.com`, with no path.
-3. Add an **Access policy**, e.g. **Allow** with an **Include** rule for your SSO group or email domain. Only these people will be able to use the connector.
-4. Save the application. Create only **one** Access application for this hostname, or it's unclear which one applies.
-
-#### 3. Turn on Managed OAuth
-
-Open the application, go to **Additional settings → OAuth**, and configure **Managed OAuth**:
+1. Go to **Networking → Tunnels** and open your tunnel. If you don't have one, click **Create Tunnel** first.
+2. Open the **Routes** tab and click **Add route**.
+3. Choose **Published application**.
+4. Fill in the route and save it:
 
 | Setting | Value |
 |---|---|
-| **Allow localhost clients** | On (needed for Claude Code and other local tools) |
-| **Allow loopback clients** | On |
-| **Allowed redirect URIs** | Add both:<br>`https://claude.ai/api/mcp/auth_callback`<br>`https://claude.com/api/mcp/auth_callback` |
-| **Grant session duration** | How long Claude stays connected before you sign in again, e.g. `168h` (7 days). "Same as session duration" often means signing in daily. |
-| **Access token lifetime** | Default (15 minutes). Claude renews these automatically. |
+| **Subdomain** | `autotask-mcp` |
+| **Domain** | Your domain, e.g. `example.com` |
+| **Path** | Leave empty |
+| **Service URL** | `http://<docker-host-ip>:8080` |
 
-Save. Claude's callback is currently `claude.ai`, and the `claude.com` one is listed in case it changes.
+The port is the left-hand number under `ports:` in `docker-compose.yml`. If you run several MCP servers on one host, give each its own, e.g. `8083:8080`, and use that port here.
 
-If you register the server under Cloudflare's **MCP servers** screen instead, turn on **Protect this server with Managed OAuth**. Don't use its **OAuth credentials** options (Automatic / Manual): those are for MCP servers that run their own OAuth, and this one doesn't.
+<details>
+<summary>Using the bundled <code>cloudflared</code> container instead</summary>
 
-#### 4. Connect the server to Access
+If you don't already run `cloudflared` somewhere, the compose file includes one. Copy the tunnel token (the long `eyJ...` string in the tunnel's install command) into `CLOUDFLARE_TUNNEL_TOKEN` in your `.env`, and set the **Service URL** to `http://autotask-mcp:8080`.
 
-In the application's **Additional settings → AUD tag**, copy the tag. Then set these in your `.env`:
+</details>
+
+#### 2. Add the MCP server
+
+1. Go to **Zero Trust → Access controls → MCP Portals**, open the **MCP servers** tab and click **Add MCP server**.
+2. Fill in the form:
+
+| Setting | Value |
+|---|---|
+| **Server name** | e.g. `Autotask MCP` |
+| **HTTP URL** | `https://autotask-mcp.example.com/mcp` (with `/mcp` on the end) |
+| **Server ID** | `autotask-mcp` |
+| **Authentication type** | **OAuth** |
+| **OAuth credentials** | **Automatic (recommended)** |
+| **Protect this server with Managed OAuth** | On |
+| **Access policies** | Add an existing **Allow** policy, or click **Create new policy**, for your SSO group or email domain. Only these people will be able to use the connector. |
+
+3. Click **Save and connect server**.
+4. The **Managed OAuth configuration** screen shows the **Application audience (AUD)** and **Team domain**. Copy both; you need them in step 4.
+5. Click **Verify and connect**. When the `cloudflareaccess.com` sign-in page appears, press your browser's **Back** button. The container is still stopped, so the connection can't finish, but the MCP server is still created.
+
+#### 3. Update the Access application
+
+Adding the MCP server also creates an Access application with the same name. Don't create a second one for this hostname.
+
+1. Go to **Zero Trust → Access controls → Applications** and open the new application, e.g. `Autotask MCP`.
+2. On **Application details**, under **Authentication**, choose your identity provider in **Choose available identity providers for this application**.
+3. Open the **Additional settings** tab and find **Managed OAuth**.
+4. Turn on **Allow localhost clients** and **Allow loopback clients** (needed for Claude Code and other local tools).
+5. Under **Allowed redirect URIs**, keep the existing entries and use **Add URI** to add both of these:
+
+   ```text
+   https://claude.ai/api/mcp/auth_callback
+   https://claude.com/api/mcp/auth_callback
+   ```
+
+6. Save the application.
+
+**Grant session duration** sets how long Claude stays connected before you sign in again. The default, **Same as session duration**, follows the application's session duration (e.g. 24 hours). Set it longer, e.g. `168h` (7 days), to sign in less often.
+
+#### 4. Add the Access details to `.env`
+
+Use the values you copied in step 2:
 
 ```bash
-CF_ACCESS_TEAM_DOMAIN=yourteam.cloudflareaccess.com   # Zero Trust → Settings: "Team domain"; no https://
-CF_ACCESS_AUD=<the AUD tag>
+CF_ACCESS_TEAM_DOMAIN=yourteam.cloudflareaccess.com
+CF_ACCESS_AUD=<the Application audience (AUD)>
 ALLOWED_HOSTS=autotask-mcp.example.com,localhost,127.0.0.1
 ```
 
 Keep `127.0.0.1` in `ALLOWED_HOSTS`: Docker's health check uses it.
 
-#### 5. Start everything
+#### 5. Start the container
+
+Now that the hostname is protected, start the server:
 
 ```bash
-docker compose --profile tunnel up -d
+docker compose up -d
 docker compose logs -f autotask-mcp
 ```
 
+If you use the bundled `cloudflared`, start both with `docker compose --profile tunnel up -d` instead.
+
 Then [add the connector in Claude](#claude-claudeai-desktop-mobile).
+
+Cloudflare's **MCP servers** list may show an error for this server because it was offline when you added it. To clear it, open the server's **⋯** menu, choose **Re-authenticate server** and sign in.
 
 ### Option B: bearer token
 
@@ -486,7 +524,7 @@ Built with the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and `jose`
 | Write tools are missing | `READ_ONLY` defaults to `true`. Set `READ_ONLY=false` and restart. |
 | HTTP 429 / "thread threshold" | See [Rate Limits](#rate-limits). |
 | Claude's sign-in fails with a redirect URI error | Add both Claude callback URLs to **Allowed redirect URIs** in the Access application's Managed OAuth settings. |
-| Sign-in works but every tool call gets 401 | `CF_ACCESS_AUD` doesn't match the application's AUD tag, or `CF_ACCESS_TEAM_DOMAIN` includes `https://`. The logs show "Rejected Cloudflare Access JWT". |
+| Sign-in works but every tool call gets 401 | `CF_ACCESS_AUD` doesn't match the application's AUD, or `CF_ACCESS_TEAM_DOMAIN` isn't your team domain. The logs show "Rejected Cloudflare Access JWT". |
 | Container shows `unhealthy` | `ALLOWED_HOSTS` is set but doesn't include `127.0.0.1`. |
 | 403 "Invalid Host" | Add the hostname in the error to `ALLOWED_HOSTS`. |
 | Check auth end to end | Ask the assistant to run `autotask_test_connection`. |
